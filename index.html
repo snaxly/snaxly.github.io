@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <title>snaXly</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/snaxly-icon-v2-192.png">
+  <link rel="apple-touch-icon" href="/icons/snaxly-icon-v2-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="top-row">
+      <img src="/icons/snaxly-logo-v2.png" alt="snaXly Street Food">
+      <div class="top-actions">
+        <span id="shopStatus" class="status-pill" data-i18n="open">مفتوح</span>
+        <button class="lang-btn" data-lang-switch type="button">FR</button>
+      </div>
+    </div>
+    <nav class="cats" id="cats"></nav>
+  </header>
+
+  <main id="menuView">
+    <div id="trackBanner" class="track-banner hidden">
+      <div><b><span data-i18n="yourOrder">طلبيتك</span> <span id="tbNum"></span></b><br><small id="tbStatus" class="muted"></small></div>
+      <button class="btn primary" id="tbOpen" data-i18n="follow">تابع</button>
+    </div>
+    <section class="hero">
+      <h1 data-i18n="heroTitle">جوعان؟ اطلب من سناكسلي 🔥</h1>
+      <p id="heroInfo"></p>
+    </section>
+    <div id="menu"></div>
+  </main>
+
+  <div class="cartbar hidden" id="cartbar">
+    <button class="btn primary" id="openCart">
+      <span><span class="count" id="cartCount">0</span> &nbsp;<span data-i18n="viewCart">شوف السلة</span></span>
+      <span id="cartTotal">0</span>
+    </button>
+  </div>
+
+  <div class="backdrop" id="backdrop"></div>
+
+  <!-- produit -->
+  <section class="sheet" id="itemSheet" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <h2 id="isName"></h2>
+    <p class="muted" id="isDesc"></p>
+    <div id="isOpts"></div>
+    <div class="field"><span data-i18n="itemNote">ملاحظة (اختياري)</span><input id="isNote" maxlength="120" data-i18n-ph="itemNotePh"></div>
+    <div class="row" style="margin-top:16px">
+      <div class="qty"><button id="isMinus" data-i18n-aria="less">−</button><b id="isQty">1</b><button id="isPlus" data-i18n-aria="more">+</button></div>
+      <button class="btn primary" id="isAdd" style="flex:1"><span data-i18n="addToCart">زيد للسلة</span> · <span id="isPrice"></span></button>
+    </div>
+  </section>
+
+  <!-- panier + commande -->
+  <section class="sheet" id="cartSheet" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <h2 data-i18n="cart">السلة</h2>
+    <div id="cartLines"></div>
+
+    <div class="seg" id="typeSeg">
+      <button data-type="delivery" class="on" data-i18n="delivery">🛵 توصيل للدار</button>
+      <button data-type="pickup" data-i18n="pickup">🏃 نجي ناخذها</button>
+    </div>
+    <form id="orderForm" novalidate>
+      <label class="field"><span data-i18n="name">الاسم</span><input name="name" autocomplete="name" required maxlength="60"></label>
+      <label class="field"><span data-i18n="phone">رقم الهاتف</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0555 12 34 56" dir="ltr" required></label>
+      <label class="field" id="addrField"><span data-i18n="address">العنوان</span><textarea name="address" rows="2" maxlength="250"></textarea></label>
+      <label class="field"><span data-i18n="orderNote">ملاحظة للطلبية (اختياري)</span><input name="note" maxlength="250"></label>
+      <div class="sum">
+        <div class="row"><span data-i18n="subtotal">المجموع الفرعي</span><span id="sSub"></span></div>
+        <div class="row" id="sFeeRow"><span data-i18n="deliveryFee">التوصيل</span><span id="sFee"></span></div>
+        <div class="row total"><span data-i18n="total">المجموع</span><span class="price" id="sTotal"></span></div>
+      </div>
+      <p class="err" id="formErr"></p>
+      <button class="btn primary block" id="submitBtn" type="submit" data-i18n="submit">أكّد الطلبية · الدفع عند الاستلام</button>
+    </form>
+  </section>
+
+  <!-- suivi -->
+  <main id="trackView" class="hidden">
+    <button class="btn" id="backToMenu" data-i18n="back">→ رجوع للمنيو</button>
+    <div style="text-align:center;margin-top:20px">
+      <div class="muted" data-i18n="orderNo">رقم الطلبية</div>
+      <div class="big-num" id="tNum"></div>
+      <div id="tEta" class="muted"></div>
+    </div>
+    <ol class="steps" id="tSteps"></ol>
+    <div id="tLines"></div>
+    <div class="sum"><div class="row total"><span data-i18n="total">المجموع</span><span class="price" id="tTotal"></span></div></div>
+    <a class="btn wa block hidden" id="tWa" target="_blank" rel="noopener" data-i18n="waShop">تواصل مع المحل على واتساب</a>
+  </main>
+
+  <script src="/i18n.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
