@@ -83,7 +83,7 @@ async function poll() {
   try {
     const r = await api('/api/admin/orders' + (lastSync ? '?since=' + lastSync : ''));
     const list = Array.isArray(r) ? r : r.orders;
-    if (r.now) lastSync = r.now - 2000;            // petit chevauchement : on ne rate rien
+    if (r.now) { lastSync = r.now - 2000; clockSkew = r.now - Date.now(); }   // petit chevauchement : on ne rate rien
     let changed = false, newOnes = [];
     for (const o of list) {
       const prev = orders.get(o.number);
@@ -102,7 +102,8 @@ async function start() {
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   MENU = await api('/api/admin/menu').catch(() => null);
   orders = new Map(); fresh = new Set(); lastSync = 0; booted = false;
-  await poll(); loadSettings();
+  await loadDrivers(); await poll(); loadSettings();
+  setInterval(loadDrivers, 15000);
   clearInterval(pollTimer); pollTimer = setInterval(poll, 3000);
 }
 if (PIN) fetch(API + '/api/admin/login', { headers: { 'x-admin-pin': PIN } }).then((r) => r.ok ? start() : logout());
@@ -133,12 +134,34 @@ function card(o) {
     ${o.note ? `<div>📝 ${esc(o.note)}</div>` : ''}
     <div class="row"><span>${esc(t('total'))}</span><span class="price">${da(o.total)}</span></div>
     <div class="cust">👤 ${esc(o.name)} — <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.address ? `<br>📍 ${esc(o.address)}` : ''}</div>
+    ${deliveryLine(o)}
     <div class="actions">
       ${nextActions(o).map(([s, label, cls]) => `<button class="btn ${cls}" data-num="${o.number}" data-status="${s}">${label}</button>`).join('')}
       <a class="btn wa" target="_blank" rel="noopener" href="https://wa.me/${esc(intl(o.phone))}?text=${waMsg}">${esc(t('a_whatsapp'))}</a>
       <button class="btn" data-print="${o.number}">🖨️</button>
     </div></article>`;
 }
+// ---------- livreurs ----------
+let DRIVERS = [];
+async function loadDrivers() { DRIVERS = await api('/api/admin/drivers').catch(() => DRIVERS); }
+function deliveryLine(o) {
+  if (o.type !== 'delivery' || ['done', 'cancelled'].includes(o.status)) return '';
+  const d = o.delivery;
+  let txt = '', cls = '', retry = false;
+  if (!d) return '';
+  if (d.state === 'assigned') txt = t('d_assigned', { n: d.driverName });
+  else if (d.state === 'nobody') { txt = t('d_nobody'); cls = 'bad'; retry = true; }
+  else if (d.offer && d.offer.until > serverNow()) txt = t('d_ringing', { n: d.offer.name, s: Math.max(0, Math.ceil((d.offer.until - serverNow()) / 1000)) });
+  else if (d.noDriver) { txt = t('d_noDriver'); cls = 'bad'; }
+  else txt = t('d_searching');
+  const opts = DRIVERS.filter((x) => x.enabled).map((x) => `<option value="${esc(x.id)}">${x.online ? '🟢' : '⚪'} ${esc(x.name)}</option>`).join('');
+  return `<div class="dline ${cls}">${esc(txt)}
+    <div class="row" style="gap:6px;margin-top:6px">${retry ? `<button class="btn" data-retry="${o.number}">${esc(t('d_retry'))}</button>` : ''}
+    ${opts ? `<select class="sel" data-assign="${o.number}" style="flex:1;padding:8px"><option value="">${esc(t('d_give'))}… </option>${opts}</select>` : ''}</div></div>`;
+}
+let clockSkew = 0;  // écart horloge serveur / tablette
+const serverNow = () => Date.now() + clockSkew;
+
 function render() {
   const by = { new: [], preparing: [], ready: [], done: [] };
   [...orders.values()].sort((a, b) => b.number - a.number).forEach((o) => {
@@ -153,6 +176,7 @@ function render() {
   $('#c-done').innerHTML = by.done.map((o) => `<div class="mrow"><b>#${o.number}</b><span class="nm">${esc(o.name)} · ${o.status === 'cancelled' ? esc(t('a_cancelled')) : '✔'}</span><span class="price">${da(o.total)}</span></div>`).join('') || '<p class="empty">—</p>';
 }
 setInterval(render, 60000); // rafraîchir les "قبل x د"
+setInterval(() => { if ([...orders.values()].some((o) => o.delivery?.offer)) render(); }, 1000);
 
 $('#tab-orders').addEventListener('click', async (e) => {
   const b = e.target.closest('[data-status]');
@@ -165,6 +189,65 @@ $('#tab-orders').addEventListener('click', async (e) => {
   }
   const p = e.target.closest('[data-print]');
   if (p) printTicket(orders.get(Number(p.dataset.print)));
+  const rt = e.target.closest('[data-retry]');
+  if (rt) { rt.disabled = true; const o = await api(`/api/admin/orders/${rt.dataset.retry}/driver`, { method: 'POST', body: '{}' }); orders.set(o.number, o); render(); }
+});
+$('#tab-orders').addEventListener('change', async (e) => {
+  const s = e.target.closest('[data-assign]'); if (!s || !s.value) return;
+  const o = await api(`/api/admin/orders/${s.dataset.assign}/driver`, { method: 'POST', body: JSON.stringify({ driverId: s.value }) });
+  if (o.number) orders.set(o.number, o);
+  render();
+});
+
+async function renderDrivers() {
+  await loadDrivers();
+  const url = location.origin + '/livreur';
+  $('#tab-drivers').innerHTML = `<p class="muted">${esc(t('d_help', { url }))}</p>
+    <p><a class="btn" href="/livreur" target="_blank" rel="noopener" dir="ltr">🛵 ${esc(url)}</a></p>
+    <details class="card"><summary><b>${esc(t('d_add'))}</b></summary>
+      <form id="addDriver">
+        <label class="field"><span>${esc(t('d_name'))}</span><input name="name" maxlength="40" required></label>
+        <label class="field"><span>${esc(t('d_phone'))}</span><input name="phone" inputmode="tel" dir="ltr" required></label>
+        <label class="field"><span>${esc(t('d_pin'))}</span><input name="pin" inputmode="numeric" dir="ltr" required></label>
+        <button class="btn primary block">${esc(t('a_add'))}</button><p class="err" data-msg></p>
+      </form></details>` +
+    (DRIVERS.map((d) => `<div class="card drv">
+      <div class="row"><b>${d.online ? '🟢' : '⚪'} ${esc(d.name)}</b><a href="tel:${esc(d.phone)}" dir="ltr">${esc(d.phone)}</a></div>
+      <div class="muted">${esc(d.online ? t('d_online') : t('d_offline'))}${d.push ? '' : ' · ' + esc(t('d_noPush'))} · ${esc(t('d_active'))}: ${d.active}</div>
+      <div class="row" style="margin:8px 0"><span>${esc(t('d_today'))}: <b>${d.today.count}</b></span><span>${esc(t('d_fees'))}: <b class="price">${da(d.today.fees)}</b></span><span>${esc(t('d_toShop'))}: <b class="price">${da(d.today.toShop)}</b></span></div>
+      <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-start">
+        <label class="row" style="gap:6px"><span class="switch"><input type="checkbox" data-den="${esc(d.id)}" ${d.enabled ? 'checked' : ''}><span></span></span>${esc(t('d_enabled'))}</label>
+        ${d.online ? `<button class="btn" data-doff="${esc(d.id)}">${esc(t('d_forceOff'))}</button>` : ''}
+        <button class="btn" data-dpin="${esc(d.id)}">${esc(t('d_setPin'))}</button>
+        <button class="btn danger" data-ddel="${esc(d.id)}" data-name="${esc(d.name)}">🗑</button>
+      </div></div>`).join('') || `<p class="empty">${esc(t('d_none'))}</p>`);
+}
+$('#tab-drivers').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, data = Object.fromEntries(new FormData(f));
+  data.pin = normalizePin(data.pin); data.phone = normalizePin(data.phone);
+  const r = await api('/api/admin/drivers', { method: 'POST', body: JSON.stringify(data) });
+  if (r.error) { f.querySelector('[data-msg]').textContent = t('d_err'); return; }
+  renderDrivers();
+});
+$('#tab-drivers').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-doff],[data-dpin],[data-ddel]'); if (!b) return;
+  const id = b.dataset.doff || b.dataset.dpin || b.dataset.ddel;
+  if (b.dataset.ddel) {
+    if (!confirm(t('d_delConfirm', { n: b.dataset.name }))) return;
+    await api('/api/admin/drivers/' + id, { method: 'DELETE' });
+  } else if (b.dataset.dpin) {
+    const pin = normalizePin(prompt(t('d_newPin')) || ''); if (!pin) return;
+    const r = await api('/api/admin/drivers/' + id, { method: 'PATCH', body: JSON.stringify({ pin }) });
+    if (r.error) { alert(t('d_err')); return; }
+    alert(t('a_saved'));
+  } else await api('/api/admin/drivers/' + id, { method: 'PATCH', body: JSON.stringify({ online: false }) });
+  renderDrivers();
+});
+$('#tab-drivers').addEventListener('change', async (e) => {
+  const id = e.target.dataset.den; if (!id) return;
+  await api('/api/admin/drivers/' + id, { method: 'PATCH', body: JSON.stringify({ enabled: e.target.checked }) });
+  renderDrivers();
 });
 
 function printTicket(o) {
@@ -209,8 +292,9 @@ $('#setForm').addEventListener('submit', async (e) => {
 // ---------- onglets + menu ----------
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
-  for (const t of ['orders', 'menu', 'settings']) $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
+  for (const t of ['orders', 'menu', 'drivers', 'settings']) $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
   if (b.dataset.tab === 'menu') loadMenu();
+  if (b.dataset.tab === 'drivers') renderDrivers();
 }));
 async function loadMenu() {
   const m = MENU = await api('/api/admin/menu');
@@ -278,6 +362,7 @@ window.addEventListener('langchange', () => {
     $('#live').textContent = $('#live').classList.contains('closed') ? t('a_offline') : t('a_live');
     loadStats();
     if (!$('#tab-menu').classList.contains('hidden')) loadMenu();
+    if (!$('#tab-drivers').classList.contains('hidden')) renderDrivers();
   }
 });
 document.title = t('a_title');

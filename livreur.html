@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>snaXly — Livreur</title>
+  <meta name="theme-color" content="#111111">
+  <link rel="manifest" href="/manifest-livreur.webmanifest">
+  <link rel="icon" href="/icons/snaxly-icon-v2-192.png">
+  <link rel="apple-touch-icon" href="/icons/snaxly-icon-v2-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    body { min-height: 100vh }
+    .wrapd { max-width: 520px; margin: auto; padding: 14px 16px 40px }
+    .login { max-width: 380px; margin: 8vh auto 0; padding: 0 18px; text-align: center }
+    .login img { height: 70px; margin: 0 auto 6px }
+    .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px }
+    .top img { height: 42px }
+    .hello { font-weight: 800 }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin-bottom: 12px }
+    .online { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 1.15rem; font-weight: 800 }
+    .online.on { border-color: var(--ok); background: rgba(62,207,122,.08) }
+    .bigswitch { position: relative; width: 74px; height: 40px; flex: 0 0 74px }
+    .bigswitch input { opacity: 0; width: 100%; height: 100%; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 1 }
+    .bigswitch span { position: absolute; inset: 0; background: var(--surface-2); border-radius: 99px; transition: .2s }
+    .bigswitch span::after { content: ""; position: absolute; top: 4px; inset-inline-start: 4px; width: 32px; height: 32px; border-radius: 50%; background: #fff; transition: .2s }
+    .bigswitch input:checked + span { background: var(--ok) }
+    .bigswitch input:checked + span::after { inset-inline-start: 38px }
+    .muted { color: var(--muted); font-size: .9rem }
+    a { color: var(--brand-2) } a.btn { color: var(--ink); text-decoration: none }
+    .warn { color: var(--warn); font-weight: 700 }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center }
+    .stats b { display: block; font-size: 1.3rem; color: var(--brand-2) }
+    .stats small { color: var(--muted) }
+    .del h3 { margin: 0 0 4px; display: flex; justify-content: space-between; align-items: center }
+    .del .addr { font-size: 1.05rem; font-weight: 700; margin: 6px 0 }
+    .del ul { margin: 6px 0; padding-inline-start: 20px; color: var(--muted) }
+    .collect { background: rgba(255,90,31,.12); border: 1px solid var(--brand); border-radius: 12px; padding: 10px 12px; display: flex; justify-content: space-between; font-weight: 800; margin: 8px 0 }
+    .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px }
+    .acts .btn { padding: 12px 8px }
+    .btn.okb { background: var(--ok); color: #06210f }
+    .pill { font-size: .78rem; padding: 3px 10px; border-radius: 99px; background: var(--surface-2); font-weight: 700 }
+    /* sonnerie plein écran */
+    .offer { position: fixed; inset: 0; z-index: 80; background: rgba(10,10,10,.97); display: flex; flex-direction: column; justify-content: center; padding: 22px; text-align: center; animation: pulse 1s infinite alternate }
+    @keyframes pulse { from { box-shadow: inset 0 0 0 0 rgba(255,90,31,.0) } to { box-shadow: inset 0 0 0 10px rgba(255,90,31,.8) } }
+    .offer h2 { font-size: 2rem; margin: 0 }
+    .ring { width: 130px; height: 130px; margin: 18px auto; position: relative }
+    .ring svg { transform: rotate(-90deg) }
+    .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.6rem; font-weight: 900 }
+    .offer .addr { font-size: 1.25rem; font-weight: 800; margin: 8px 0 }
+    .offer .btns { display: grid; gap: 10px; margin-top: 18px }
+    .offer .btn { font-size: 1.3rem; padding: 18px }
+  </style>
+</head>
+<body>
+  <section class="login" id="login">
+    <img src="/icons/snaxly-logo-v2.png" alt="snaXly">
+    <h2 style="margin:4px 0 16px">🛵 تطبيق الليفرور</h2>
+    <form id="loginForm">
+      <label class="field"><span>رقم التيليفون</span><input id="phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" required></label>
+      <label class="field"><span>الرمز (PIN)</span><input id="dpin" type="password" inputmode="numeric" dir="ltr" autocomplete="current-password" required></label>
+      <p class="err" id="loginErr"></p>
+      <button class="btn primary block">دخول</button>
+    </form>
+  </section>
+
+  <div id="app" class="wrapd hidden">
+    <div class="top">
+      <img src="/icons/snaxly-logo-v2.png" alt="snaXly">
+      <span class="hello" id="hello"></span>
+      <button class="btn" id="logoutBtn" style="padding:8px 12px">خروج</button>
+    </div>
+
+    <label class="card online" id="onlineCard">
+      <span><span id="onlineLbl">مش متصل</span><br><small class="muted" id="onlineHelp">شعّل باش توصلك الطلبيات</small></span>
+      <span class="bigswitch"><input type="checkbox" id="onlineToggle"><span></span></span>
+    </label>
+
+    <div class="card hidden" id="pushCard">
+      <b>🔔 فعّل الرنّة</b>
+      <p class="muted" id="pushHelp">باش ترنّ عندك الطلبية حتى كي يكون التيليفون مسكّر.</p>
+      <button class="btn primary block" id="pushBtn">فعّل الرنّة</button>
+    </div>
+
+    <div class="card">
+      <div class="muted" style="margin-bottom:8px">اليوم</div>
+      <div class="stats">
+        <div><b id="tCount">0</b><small>طلبية وصّلتها</small></div>
+        <div><b id="tFees">0</b><small>حقّك (ليفريزون)</small></div>
+        <div><b id="tShop">0</b><small>ترجعها للمحل</small></div>
+      </div>
+    </div>
+
+    <h3 style="margin:18px 0 8px">طلبياتي</h3>
+    <div id="active"><p class="empty">ما عندك حتى طلبية دروك</p></div>
+    <p class="muted" id="netMsg"></p>
+  </div>
+
+  <div class="offer hidden" id="offer">
+    <h2>🛵 طلبية جديدة!</h2>
+    <div class="ring">
+      <svg width="130" height="130"><circle cx="65" cy="65" r="58" fill="none" stroke="#2f2f2f" stroke-width="10"/>
+        <circle id="ringArc" cx="65" cy="65" r="58" fill="none" stroke="#FF5A1F" stroke-width="10" stroke-linecap="round" stroke-dasharray="364.4" stroke-dashoffset="0"/></svg>
+      <b id="ringSec">45</b>
+    </div>
+    <div id="offerBody"></div>
+    <div class="btns">
+      <button class="btn okb" id="acceptBtn">✅ نقبلها</button>
+      <button class="btn" id="declineBtn">❌ ما نقدرش</button>
+    </div>
+  </div>
+
+  <script src="/i18n.js"></script>
+  <script src="/livreur.js"></script>
+</body>
+</html>

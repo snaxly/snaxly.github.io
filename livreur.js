@@ -1,0 +1,205 @@
+// snaXly — application du livreur : en ligne / hors ligne, sonnerie des commandes (45 s pour accepter),
+// livraisons en cours, et le compte du jour (sa part + l'argent à rendre au magasin).
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dz = (n) => Number(n || 0).toLocaleString('fr-DZ') + ' دج';
+// claviers arabes : ٠١٢٣ → 0123
+const digits = (s) => String(s).replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).replace(/[۰-۹]/g, (d) => d.charCodeAt(0) - 0x06F0).trim();
+
+let AUTH = null;
+try { AUTH = JSON.parse(localStorage.getItem('snaxly-driver') || 'null'); } catch {}
+let STATE = null, pollTimer = null, offerShown = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, { ...opts, headers: { 'Content-Type': 'application/json', 'x-driver': AUTH ? AUTH.id + ':' + AUTH.pin : '', ...(opts.headers || {}) } });
+  const body = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== '/api/driver/login') { logout(); throw new Error('auth'); }
+  if (!r.ok) throw Object.assign(new Error(body.error || 'error'), { status: r.status });
+  return body;
+}
+
+// ---------- connexion ----------
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const phone = digits($('#phone').value), pin = digits($('#dpin').value), err = $('#loginErr');
+  err.textContent = '';
+  try {
+    const r = await fetch(API + '/api/driver/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone, pin }) });
+    const b = await r.json();
+    if (!r.ok) { err.textContent = b.error || 'غلطة'; return; }
+    AUTH = { id: b.id, pin, name: b.name };
+    try { localStorage.setItem('snaxly-driver', JSON.stringify(AUTH)); } catch {}
+    unlockAudio(); start();
+  } catch { err.textContent = 'ما كاينش الأنترنت'; }
+});
+function logout() {
+  AUTH = null; try { localStorage.removeItem('snaxly-driver'); } catch {}
+  clearInterval(pollTimer); stopRing();
+  $('#app').classList.add('hidden'); $('#offer').classList.add('hidden'); $('#login').classList.remove('hidden');
+}
+$('#logoutBtn').onclick = async () => {
+  if (!confirm('تخرج؟ ما توصلكش الطلبيات.')) return;
+  await api('/api/driver/me', { method: 'PATCH', body: JSON.stringify({ online: false }) }).catch(() => {});
+  logout();
+};
+
+// ---------- sonnerie (Web Audio, débloquée au premier toucher) ----------
+let actx = null, ringTimer = null;
+function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {} }
+document.addEventListener('click', unlockAudio);
+function ringOnce() {
+  navigator.vibrate?.([500, 150, 500]);
+  if (!actx) return;
+  const t = actx.currentTime;
+  [0, .2, .4, .8, 1, 1.2].forEach((d, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'square'; o.frequency.value = i % 3 === 2 ? 1400 : 950;
+    g.gain.setValueAtTime(.0001, t + d); g.gain.exponentialRampToValueAtTime(.35, t + d + .02); g.gain.exponentialRampToValueAtTime(.0001, t + d + .17);
+    o.connect(g).connect(actx.destination); o.start(t + d); o.stop(t + d + .18);
+  });
+}
+function startRing() { if (!ringTimer) { ringOnce(); ringTimer = setInterval(ringOnce, 2200); } }
+function stopRing() { clearInterval(ringTimer); ringTimer = null; navigator.vibrate?.(0); }
+
+// ---------- écran allumé pendant le service ----------
+let wakeLock = null;
+async function keepAwake(on) {
+  try {
+    if (on && !wakeLock && document.visibilityState === 'visible' && navigator.wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => (wakeLock = null));
+    }
+    if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && STATE) { poll(); keepAwake(STATE.driver.online); } });
+
+// ---------- notifications push (sonne même application fermée) ----------
+const b64ToBytes = (s) => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+function renderPushCard() {
+  const card = $('#pushCard');
+  if (!STATE) return;
+  if (STATE.driver.push && Notification.permission === 'granted') { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  if (!pushSupported()) {
+    $('#pushHelp').textContent = isIOS && !standalone
+      ? 'في iPhone: اضغط على زر المشاركة ⬆️ ثم «Sur l’écran d’accueil»، وحلّ التطبيق من الأيقونة، ثم فعّل الرنّة.'
+      : 'التيليفون هذا ما يقبلش الرنّة والتطبيق مسكّر. خلّي التطبيق محلول.';
+    $('#pushBtn').classList.add('hidden'); return;
+  }
+  if (Notification.permission === 'denied') {
+    $('#pushHelp').textContent = 'الإشعارات ممنوعة. روح لإعدادات Chrome ← الإشعارات، وسمح لهذا الموقع.';
+    $('#pushBtn').classList.add('hidden'); return;
+  }
+  $('#pushHelp').textContent = 'باش ترنّ عندك الطلبية حتى كي يكون التيليفون مسكّر.';
+  $('#pushBtn').classList.remove('hidden');
+}
+async function enablePush() {
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    if (await Notification.requestPermission() !== 'granted') { renderPushCard(); return; }
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(STATE.vapid) });
+    STATE = await api('/api/driver/me', { method: 'PATCH', body: JSON.stringify({ push: sub.toJSON() }) });
+    render();
+  } catch (e) { alert('ما نجحتش: ' + e.message); }
+}
+$('#pushBtn').onclick = enablePush;
+
+// ---------- en ligne ----------
+$('#onlineToggle').onchange = async (e) => {
+  unlockAudio();
+  const on = e.target.checked;
+  try {
+    STATE = await api('/api/driver/me', { method: 'PATCH', body: JSON.stringify({ online: on }) });
+    keepAwake(on); render();
+    if (on && pushSupported() && Notification.permission === 'default') enablePush();
+  } catch { e.target.checked = !on; }
+};
+
+// ---------- rafraîchissement ----------
+async function poll() {
+  try { STATE = await api('/api/driver/me'); $('#netMsg').textContent = ''; render(); }
+  catch (e) { if (e.message !== 'auth') $('#netMsg').textContent = '⚠️ ما كاينش الأنترنت…'; }
+}
+function start() {
+  $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
+  $('#hello').textContent = '👋 ' + (AUTH.name || '');
+  poll(); clearInterval(pollTimer); pollTimer = setInterval(poll, 4000);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+// ---------- rendu ----------
+const mapLink = (a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a + ', Constantine');
+const itemsList = (o) => `<ul>${o.items.map((l) => `<li>${l.qty}× ${esc(l.name)}${l.options?.length ? ' (' + esc(l.options.join('، ')) + ')' : ''}</li>`).join('')}</ul>`;
+function render() {
+  const s = STATE; if (!s) return;
+  const on = s.driver.online;
+  $('#onlineToggle').checked = on;
+  $('#onlineCard').classList.toggle('on', on);
+  $('#onlineLbl').textContent = on ? '🟢 متصل' : '⚪ مش متصل';
+  $('#onlineHelp').textContent = on ? 'الطلبيات توصلك. طفّي كي تكمّل الخدمة.' : 'شعّل باش توصلك الطلبيات';
+  $('#tCount').textContent = s.today.count; $('#tFees').textContent = dz(s.today.fees); $('#tShop').textContent = dz(s.today.toShop);
+  renderPushCard();
+
+  $('#active').innerHTML = s.active.map((o) => `
+    <div class="card del">
+      <h3>#${o.number} <span class="pill">${o.status === 'out' ? '🛵 في الطريق' : '👨‍🍳 تتحضّر في المحل'}</span></h3>
+      <div>👤 ${esc(o.name)} — <a href="tel:${esc(o.phone)}" dir="ltr">📞 ${esc(o.phone)}</a></div>
+      <div class="addr">📍 ${esc(o.address)}</div>
+      <a class="btn block" target="_blank" rel="noopener" href="${mapLink(o.address)}">🗺️ افتح في الخريطة</a>
+      ${itemsList(o)}${o.note ? `<div>📝 ${esc(o.note)}</div>` : ''}
+      <div class="collect"><span>💵 تخلّص من الزبون</span><span>${dz(o.total)}</span></div>
+      <div class="acts">
+        ${o.status !== 'out' ? `<button class="btn primary" data-act="pickup" data-n="${o.number}" style="grid-column:1/-1">📦 استلمتها من المحل</button>`
+          : `<button class="btn okb" data-act="delivered" data-n="${o.number}" style="grid-column:1/-1">✅ وصّلتها وخلّصني</button>`}
+      </div>
+    </div>`).join('') || '<p class="empty">ما عندك حتى طلبية دروك</p>';
+
+  // sonnerie plein écran
+  const of = s.offer;
+  if (of) {
+    if (offerShown !== of.number) {
+      offerShown = of.number;
+      $('#offerBody').innerHTML = `<div class="addr">📍 ${esc(of.address)}</div>
+        <div class="collect"><span>💵 تخلّص من الزبون</span><span>${dz(of.total)}</span></div>
+        <div class="collect" style="border-color:var(--ok);background:rgba(62,207,122,.1)"><span>🛵 حقّك</span><span>${dz(of.fee)}</span></div>
+        <div class="muted">${of.items.reduce((n, l) => n + l.qty, 0)} منتجات · طلبية #${of.number}</div>`;
+      $('#offer').classList.remove('hidden'); startRing();
+    }
+    offerDeadline = Date.now() + (of.until - s.now);   // horloge du téléphone ≠ serveur : on se cale sur l'écart
+  } else hideOffer();
+}
+let offerDeadline = 0;
+function hideOffer() { if (offerShown !== null) { offerShown = null; $('#offer').classList.add('hidden'); stopRing(); } }
+setInterval(() => {
+  if (offerShown === null) return;
+  const left = Math.max(0, Math.ceil((offerDeadline - Date.now()) / 1000));
+  $('#ringSec').textContent = left;
+  $('#ringArc').setAttribute('stroke-dashoffset', String(364.4 * (1 - left / 45)));
+  if (left <= 0) { hideOffer(); poll(); }
+}, 250);
+
+async function offerAction(act) {
+  const n = offerShown; if (n === null) return;
+  stopRing();
+  $('#acceptBtn').disabled = $('#declineBtn').disabled = true;
+  try { STATE = await api(`/api/driver/orders/${n}/${act}`, { method: 'POST' }); hideOffer(); render(); }
+  catch (e) { alert(e.message); hideOffer(); poll(); }
+  finally { $('#acceptBtn').disabled = $('#declineBtn').disabled = false; }
+}
+$('#acceptBtn').onclick = () => offerAction('accept');
+$('#declineBtn').onclick = () => offerAction('decline');
+
+$('#active').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  if (b.dataset.act === 'delivered' && !confirm('وصّلت الطلبية #' + b.dataset.n + ' وخلّصك الزبون؟')) return;
+  b.disabled = true;
+  try { STATE = await api(`/api/driver/orders/${b.dataset.n}/${b.dataset.act}`, { method: 'POST' }); render(); }
+  catch (err) { alert(err.message); poll(); }
+});
+
+if (AUTH) start();

@@ -43,6 +43,9 @@
     .btn.danger{background:rgba(239,79,79,.15);color:var(--danger)}
     .ago{font-size:.8rem;color:var(--muted)}
     .alarm{position:fixed;bottom:16px;inset-inline-start:16px;z-index:60}
+    .dline{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(95,168,255,.1);border:1px solid rgba(95,168,255,.35);font-weight:700;font-size:.9rem}
+    .dline.bad{background:rgba(239,79,79,.12);border-color:var(--danger);color:#ffb3b3}
+    .drv .row{flex-wrap:wrap}
     .panel{max-width:760px;margin:16px auto;padding:0 16px}
     .mrow{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
     .mrow .nm{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -82,6 +85,7 @@
       <div class="tabs">
         <button class="chip on" data-tab="orders" data-i18n="a_tabOrders">الطلبيات</button>
         <button class="chip" data-tab="menu" data-i18n="a_tabMenu">المنيو</button>
+        <button class="chip" data-tab="drivers" data-i18n="a_tabDrivers">🛵 الليفرورات</button>
         <button class="chip" data-tab="settings" data-i18n="a_tabSettings">الإعدادات</button>
       </div>
       <span class="spacer"></span>
@@ -101,6 +105,8 @@
     </div>
 
     <div id="tab-menu" class="panel hidden"></div>
+
+    <div id="tab-drivers" class="panel hidden"></div>
 
     <div id="tab-settings" class="panel hidden">
       <form id="setForm">
