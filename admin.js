@@ -133,7 +133,7 @@ function card(o) {
       ${op.length ? `<small>+ ${esc(op.join(t('sep')))}</small>` : ''}${l.note ? `<small>📝 ${esc(l.note)}</small>` : ''}</li>`; }).join('')}</ul>
     ${o.note ? `<div>📝 ${esc(o.note)}</div>` : ''}
     <div class="row"><span>${esc(t('total'))}</span><span class="price">${da(o.total)}</span></div>
-    <div class="cust">👤 ${esc(o.name)} — <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.address ? `<br>📍 ${esc(o.address)}` : ''}</div>
+    <div class="cust">👤 ${esc(o.name)} — <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>${o.address ? `<br>📍 ${o.zone ? `<b>${esc(L(o.zone, 'name'))}</b> — ` : ''}${esc(o.address)}` : ''}</div>
     ${deliveryLine(o)}
     <div class="actions">
       ${nextActions(o).map(([s, label, cls]) => `<button class="btn ${cls}" data-num="${o.number}" data-status="${s}">${label}</button>`).join('')}
@@ -263,7 +263,7 @@ function printTicket(o) {
     <div>${esc(t(o.type === 'delivery' ? 'a_deliveryPlain' : 'a_pickupPlain'))} — ${new Date(o.createdAt).toLocaleString('fr-DZ')}</div><hr>
     ${o.items.map((l) => `<div><b>${l.qty}×</b> ${esc(lineName(l))}${lineOpts(l).length ? ' (' + esc(lineOpts(l).join(t('sep'))) + ')' : ''}${l.note ? ' — ' + esc(l.note) : ''}</div>`).join('')}
     <hr>${o.note ? `<div>${esc(t('a_noteLbl'))} ${esc(o.note)}</div>` : ''}
-    <div><b>${esc(t('total'))}: ${da(o.total)}</b></div><div>${esc(o.name)} — ${esc(o.phone)}</div>${o.address ? `<div>${esc(o.address)}</div>` : ''}`;
+    <div><b>${esc(t('total'))}: ${da(o.total)}</b></div><div>${esc(o.name)} — ${esc(o.phone)}</div>${o.address ? `<div>${o.zone ? esc(L(o.zone, 'name')) + ' — ' : ''}${esc(o.address)}</div>` : ''}`;
   window.print();
 }
 
@@ -281,7 +281,38 @@ async function loadSettings() {
   const f = $('#setForm');
   for (const k of ['deliveryFee', 'minOrder', 'pickupMinutes', 'deliveryMinutes', 'whatsapp', 'openTime', 'closeTime']) f[k].value = SETTINGS[k] ?? '';
   f.hoursEnabled.checked = !!SETTINGS.hoursEnabled;
+  renderZones(SETTINGS.zones || []);
 }
+function renderZones(zones) {
+  $('#zonesBox').innerHTML = `<h3 style="margin-top:0">${esc(t('z_title'))}</h3><p class="muted">${esc(t('z_help'))}</p>
+    ${zones.map((z) => `<div class="zrow"><span class="nm">${esc(z.name)}${z.name_fr ? ` <small class="muted" dir="ltr">${esc(z.name_fr)}</small>` : ''}</span>
+      <input type="number" min="0" value="${z.fee}" data-zfee="${esc(z.id)}"> ${esc(t('cur'))}
+      <label class="switch"><input type="checkbox" data-zon="${esc(z.id)}" ${z.on !== false ? 'checked' : ''}><span></span></label>
+      <button class="btn danger" data-zdel="${esc(z.id)}" data-name="${esc(z.name)}">🗑</button></div>`).join('') || `<p class="empty">${esc(t('z_none'))}</p>`}
+    <form id="addZone" class="row" style="gap:8px;flex-wrap:wrap;margin-top:12px;align-items:flex-end">
+      <label class="field" style="flex:2;min-width:140px;margin:0"><span>${esc(t('z_name'))}</span><input name="name" maxlength="50" required placeholder="UV 17"></label>
+      <label class="field" style="flex:2;min-width:140px;margin:0"><span>${esc(t('z_nameFr'))}</span><input name="name_fr" maxlength="50" dir="ltr"></label>
+      <label class="field" style="flex:1;min-width:90px;margin:0"><span>${esc(t('z_fee'))}</span><input name="fee" type="number" min="0" required></label>
+      <button class="btn primary">${esc(t('a_add'))}</button>
+    </form><p class="err" id="zoneMsg"></p>`;
+}
+$('#zonesBox').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const d = Object.fromEntries(new FormData(e.target)); d.fee = Number(d.fee);
+  const r = await api('/api/admin/zones', { method: 'POST', body: JSON.stringify(d) });
+  if (r.error) { $('#zoneMsg').textContent = t('a_formErr'); return; }
+  SETTINGS.zones = r; renderZones(r);
+});
+$('#zonesBox').addEventListener('change', async (e) => {
+  const id = e.target.dataset.zfee || e.target.dataset.zon; if (!id) return;
+  const body = e.target.dataset.zon ? { on: e.target.checked } : { fee: Number(e.target.value) };
+  SETTINGS.zones = await api('/api/admin/zones/' + id, { method: 'PATCH', body: JSON.stringify(body) });
+});
+$('#zonesBox').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-zdel]'); if (!b) return;
+  if (!confirm(t('a_deleteConfirm', { n: b.dataset.name }))) return;
+  SETTINGS.zones = await api('/api/admin/zones/' + b.dataset.zdel, { method: 'DELETE' }); renderZones(SETTINGS.zones);
+});
 setInterval(() => { if (!$('#app').classList.contains('hidden')) loadSettings(); }, 60000); // l'état ouvert/fermé suit l'heure
 $('#openToggle').onchange = async (e) => {
   SETTINGS = await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify({ open: e.target.checked }) });

@@ -39,7 +39,9 @@ function renderShop() {
   pill.textContent = s.open ? t('open') : t('closed');
   pill.classList.toggle('closed', !s.open);
   $('#heroInfo').textContent = s.open
-    ? t('heroOpen', { fee: da(s.deliveryFee), dm: s.deliveryMinutes, pm: s.pickupMinutes })
+    ? (s.zones?.length
+      ? t('heroOpenZones', { fee: da(Math.min(...s.zones.map((z) => z.fee))), dm: s.deliveryMinutes, pm: s.pickupMinutes })
+      : t('heroOpen', { fee: da(s.deliveryFee), dm: s.deliveryMinutes, pm: s.pickupMinutes }))
     : (s.manualOpen && s.hoursEnabled && s.openTime ? t('heroClosedHours', { t: s.openTime }) : t('heroClosed'));
 }
 
@@ -119,7 +121,10 @@ function lineInfo(l) {
 }
 function totals() {
   const sub = cart.reduce((s, l) => s + lineInfo(l).total, 0);
-  const fee = orderType === 'delivery' && cart.length ? MENU.settings.deliveryFee : 0;
+  const zones = MENU.settings.zones || [];
+  const zone = zones.find((z) => z.id === $('#zoneSel').value);
+  // avec des zones : pas de prix tant que le client n'a pas choisi son quartier
+  const fee = orderType === 'delivery' && cart.length ? (zones.length ? (zone ? zone.fee : 0) : MENU.settings.deliveryFee) : 0;
   return { sub, fee, total: sub + fee };
 }
 function renderCart() {
@@ -135,7 +140,15 @@ function renderCart() {
       <div class="row" style="margin-top:6px"><span></span><div class="qty"><button data-dec="${i}">−</button><b>${l.qty}</b><button data-inc="${i}">+</button></div></div></div>`;
   }).join('') : `<p class="empty">${esc(t('emptyCart'))}</p>`;
   $('#sSub').textContent = da(tot.sub);
-  $('#sFee').textContent = da(tot.fee);
+  const zones = MENU.settings.zones || [], zsel = $('#zoneSel');
+  if (zsel.dataset.lang !== LANG + zones.map((z) => z.id + z.fee).join()) {      // (re)remplir la liste des quartiers
+    const keep = zsel.value || store.get('snakly-customer', {}).zone || '';
+    zsel.innerHTML = `<option value="">${esc(t('pickZone'))}</option>` + zones.map((z) => `<option value="${esc(z.id)}">${esc(L(z, 'name'))} — ${da(z.fee)}</option>`).join('');
+    zsel.value = zones.some((z) => z.id === keep) ? keep : '';
+    zsel.dataset.lang = LANG + zones.map((z) => z.id + z.fee).join();
+  }
+  $('#zoneField').classList.toggle('hidden', orderType !== 'delivery' || !zones.length);
+  $('#sFee').textContent = orderType === 'delivery' && zones.length && !zsel.value ? '—' : da(tot.fee);
   $('#sFeeRow').classList.toggle('hidden', orderType !== 'delivery');
   $('#sTotal').textContent = da(tot.total);
   $('#addrField').classList.toggle('hidden', orderType !== 'delivery');
@@ -144,6 +157,7 @@ function renderCart() {
   $('#formErr').textContent = !MENU.settings.open ? t('shopClosed') : (cart.length && tot.sub < min ? t('minOrder', { min: da(min) }) : '');
 }
 $('#openCart').onclick = () => { renderCart(); openSheet('#cartSheet'); };
+$('#zoneSel').addEventListener('change', () => { renderCart(); });
 $('#cartLines').addEventListener('click', (e) => {
   const inc = e.target.dataset.inc, dec = e.target.dataset.dec;
   if (inc != null) cart[inc].qty = Math.min(20, cart[inc].qty + 1);
@@ -167,6 +181,7 @@ form.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(form));
   f.phone = f.phone.replace(/\s/g, '');
+  if (orderType === 'delivery' && MENU.settings.zones?.length && !f.zone) { $('#formErr').textContent = t('zoneErr'); $('#zoneSel').focus(); return; }
   const btn = $('#submitBtn'); btn.disabled = true; $('#formErr').textContent = '';
   try {
     const r = await fetch(API + '/api/orders?lang=' + LANG, {
@@ -175,7 +190,7 @@ form.addEventListener('submit', async (e) => {
     });
     const data = await r.json();
     if (!r.ok) throw new Error(data.error || t('genericErr'));
-    store.set('snakly-customer', { name: f.name, phone: f.phone, address: f.address });
+    store.set('snakly-customer', { name: f.name, phone: f.phone, address: f.address, zone: f.zone || '' });
     store.set('snakly-last', { token: data.token, number: data.order.number });
     cart = []; saveCart(); closeSheets();
     showTrack(data.token);

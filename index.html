@@ -72,6 +72,7 @@
     <form id="orderForm" novalidate>
       <label class="field"><span data-i18n="name">الاسم</span><input name="name" autocomplete="name" required maxlength="60"></label>
       <label class="field"><span data-i18n="phone">رقم الهاتف</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0555 12 34 56" dir="ltr" required></label>
+      <label class="field hidden" id="zoneField"><span data-i18n="zone">الحي</span><select name="zone" class="sel" id="zoneSel"></select></label>
       <label class="field" id="addrField"><span data-i18n="address">العنوان</span><textarea name="address" rows="2" maxlength="250"></textarea></label>
       <label class="field"><span data-i18n="orderNote">ملاحظة للطلبية (اختياري)</span><input name="note" maxlength="250"></label>
       <div class="sum">

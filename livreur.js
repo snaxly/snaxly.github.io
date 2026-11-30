@@ -164,7 +164,7 @@ function start() {
 }
 
 // ---------- rendu ----------
-const mapLink = (a) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(a + ', Constantine');
+const mapLink = (a, z) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent((z ? z + ', ' : '') + a + ', Constantine');
 const itemsList = (o) => `<ul>${o.items.map((l) => `<li>${l.qty}× ${esc(l.name)}${l.options?.length ? ' (' + esc(l.options.join('، ')) + ')' : ''}</li>`).join('')}</ul>`;
 function render() {
   const s = STATE; if (!s) return;
@@ -180,8 +180,8 @@ function render() {
     <div class="card del">
       <h3>#${o.number} <span class="pill">${o.status === 'out' ? '🛵 في الطريق' : '👨‍🍳 تتحضّر في المحل'}</span></h3>
       <div>👤 ${esc(o.name)} — <a href="tel:${esc(o.phone)}" dir="ltr">📞 ${esc(o.phone)}</a></div>
-      <div class="addr">📍 ${esc(o.address)}</div>
-      <a class="btn block" target="_blank" rel="noopener" href="${mapLink(o.address)}">🗺️ افتح في الخريطة</a>
+      <div class="addr">📍 ${o.zone ? `<span class="pill">${esc(o.zone)}</span> ` : ''}${esc(o.address)}</div>
+      <a class="btn block" target="_blank" rel="noopener" href="${mapLink(o.address, o.zone)}">🗺️ افتح في الخريطة</a>
       ${itemsList(o)}${o.note ? `<div>📝 ${esc(o.note)}</div>` : ''}
       <div class="collect"><span>💵 تخلّص من الزبون</span><span>${dz(o.total)}</span></div>
       <div class="acts">
@@ -195,7 +195,7 @@ function render() {
   if (of) {
     if (offerShown !== of.number) {
       offerShown = of.number;
-      $('#offerBody').innerHTML = `<div class="addr">📍 ${esc(of.address)}</div>
+      $('#offerBody').innerHTML = `<div class="addr">📍 ${of.zone ? esc(of.zone) + ' — ' : ''}${esc(of.address)}</div>
         <div class="collect"><span>💵 تخلّص من الزبون</span><span>${dz(of.total)}</span></div>
         <div class="collect" style="border-color:var(--ok);background:rgba(62,207,122,.1)"><span>🛵 حقّك</span><span>${dz(of.fee)}</span></div>
         <div class="muted">${of.items.reduce((n, l) => n + l.qty, 0)} منتجات · طلبية #${of.number}</div>`;
