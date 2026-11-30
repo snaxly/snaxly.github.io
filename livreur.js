@@ -108,7 +108,12 @@ function renderPushCard() {
 async function enablePush(fromClick = true) {
   try {
     const perm = fromClick ? await Notification.requestPermission() : Notification.permission;
-    if (perm !== 'granted') { renderPushCard(); return false; }
+    if (perm !== 'granted') {
+      renderPushCard();
+      // Chrome Android affiche parfois juste une petite icône 🔔 barrée au lieu de la question
+      if (perm === 'default') $('#pushHelp').innerHTML = 'ما خرجلكش السؤال؟ اضغط على <b>🔒</b> (ولا 🔔 المشطّبة) جنب الرابط الفوق ← <b>Autorisations</b> ← <b>Notifications</b> ← <b>Autoriser</b>، ومن بعد عاود اضغط «فعّل الرنّة».';
+      return false;
+    }
     const reg = await navigator.serviceWorker.register('/sw.js');
     await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
