@@ -203,7 +203,11 @@ async function renderDrivers() {
   await loadDrivers();
   const url = location.origin + '/livreur';
   $('#tab-drivers').innerHTML = `<p class="muted">${esc(t('d_help', { url }))}</p>
-    <p><a class="btn" href="/livreur" target="_blank" rel="noopener" dir="ltr">🛵 ${esc(url)}</a></p>
+    <div class="card" style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <img src="/icons/qr-livreur.png" alt="QR" style="width:150px;height:150px;border-radius:12px;background:#fff">
+      <div style="flex:1;min-width:200px"><b>${esc(t('d_qrTitle'))}</b><p class="muted" style="margin:6px 0">${esc(t('d_qrHelp'))}</p>
+        <a class="btn" href="/livreur" target="_blank" rel="noopener" dir="ltr">🛵 ${esc(url)}</a></div>
+    </div>
     <details class="card"><summary><b>${esc(t('d_add'))}</b></summary>
       <form id="addDriver">
         <label class="field"><span>${esc(t('d_name'))}</span><input name="name" maxlength="40" required></label>

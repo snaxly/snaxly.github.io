@@ -76,8 +76,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 // ---------- notifications push (sonne même application fermée) ----------
 const b64ToBytes = (s) => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
 const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const UA = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function renderPushCard() {
   const card = $('#pushCard');
   if (!STATE) return;
@@ -227,4 +228,43 @@ $('#active').addEventListener('click', async (e) => {
   catch (err) { alert(err.message); poll(); }
 });
 
-if (AUTH) start();
+// ---------- installation de l'application ----------
+const isAndroid = /Android/.test(UA);
+const iosVersion = (() => { const m = UA.match(/OS (\d+)_(\d+)/); return m ? +m[1] + +m[2] / 100 : 99; })();
+// navigateurs intégrés (WhatsApp, Instagram, Facebook, TikTok…) ou autres que Safari : impossible d'ajouter à l'écran d'accueil
+const notSafari = isIOS && (/CriOS|FxiOS|EdgiOS|OPiOS|GSA|FBAN|FBAV|Instagram|Line|WhatsApp|TikTok|Snapchat|musical_ly/.test(UA) || !/Safari/.test(UA));
+let deferredInstall = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstall = e; $('#installBtn').classList.remove('hidden'); });
+window.addEventListener('appinstalled', () => { $('#instAndroidHelp').textContent = '✅ تنزّل! حلّو من الأيقونة snaXly 🛵 في الشاشة تاعك.'; });
+const skipped = () => { try { return localStorage.getItem('snaxly-skip-install') === '1'; } catch { return false; } };
+function showInstall() {
+  $('#install').classList.remove('hidden'); $('#login').classList.add('hidden'); $('#app').classList.add('hidden');
+  if (isIOS) {
+    $('#instNotSafari').classList.toggle('hidden', !notSafari);
+    $('#instOld').classList.toggle('hidden', iosVersion >= 16.4);
+    $('#instSteps').classList.toggle('hidden', notSafari);
+    $('#instArrow').classList.toggle('hidden', notSafari);
+  } else {
+    $('#instWhy').textContent = 'نزّل التطبيق باش يتحلّ بسرعة وترنّ عندك الطلبيات حتى والتيليفون مسكّر.';
+    $('#instSteps').classList.add('hidden'); $('#instArrow').classList.add('hidden');
+    $('#instAndroid').classList.remove('hidden');
+    $('#installBtn').classList.toggle('hidden', !deferredInstall);
+    $('#skipWarn').textContent = 'في Android الرنّة تخدم حتى بلا تطبيق، بصح التطبيق أحسن.';
+  }
+}
+$('#installBtn').onclick = async () => { if (!deferredInstall) return; deferredInstall.prompt(); await deferredInstall.userChoice; deferredInstall = null; $('#installBtn').classList.add('hidden'); };
+$('#copyLink').onclick = async () => {
+  const url = location.origin + '/livreur';
+  try { await navigator.clipboard.writeText(url); $('#copyLink').textContent = '✅ تنسخ: ' + url; }
+  catch { prompt('انسخ الرابط:', url); }
+};
+$('#skipInstall').onclick = () => {
+  if (isIOS && !confirm('بلا تطبيق، الطلبيات ما ترنّش عندك كي يكون التيليفون مسكّر ولا الشاشة طافية. تكمّل؟')) return;
+  try { localStorage.setItem('snaxly-skip-install', '1'); sessionStorage.setItem('snaxly-skip-now', '1'); } catch {}
+  $('#install').classList.add('hidden'); AUTH ? start() : $('#login').classList.remove('hidden');
+};
+
+// Au démarrage : hors application installée → écran d'installation (iPhone : toujours ; Android : une fois)
+if (!standalone && (isIOS ? true : (isAndroid && !skipped())) && !(isIOS && skipped() && sessionStorage.getItem('snaxly-skip-now'))) showInstall();
+else if (AUTH) start();
+else $('#login').classList.remove('hidden');
