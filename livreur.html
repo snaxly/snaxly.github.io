@@ -31,6 +31,8 @@
     .muted { color: var(--muted); font-size: .9rem }
     a { color: var(--brand-2) } a.btn { color: var(--ink); text-decoration: none }
     .warn { color: var(--warn); font-weight: 700 }
+    .pushcard { border-color: var(--danger); background: rgba(239,79,79,.1) }
+    .pushcard.ok { border-color: var(--line); background: var(--surface) }
     .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center }
     .stats b { display: block; font-size: 1.3rem; color: var(--brand-2) }
     .stats small { color: var(--muted) }
@@ -78,10 +80,11 @@
       <span class="bigswitch"><input type="checkbox" id="onlineToggle"><span></span></span>
     </label>
 
-    <div class="card hidden" id="pushCard">
-      <b>🔔 فعّل الرنّة</b>
-      <p class="muted" id="pushHelp">باش ترنّ عندك الطلبية حتى كي يكون التيليفون مسكّر.</p>
-      <button class="btn primary block" id="pushBtn">فعّل الرنّة</button>
+    <div class="card pushcard" id="pushCard">
+      <b id="pushTitle">⚠️ الرنّة مش مفعّلة</b>
+      <p class="muted" id="pushHelp"></p>
+      <button class="btn primary block" id="pushBtn">🔔 فعّل الرنّة</button>
+      <button class="btn block hidden" id="testBtn">🔔 جرّب الرنّة</button>
     </div>
 
     <div class="card">

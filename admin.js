@@ -213,12 +213,14 @@ async function renderDrivers() {
       </form></details>` +
     (DRIVERS.map((d) => `<div class="card drv">
       <div class="row"><b>${d.online ? '🟢' : '⚪'} ${esc(d.name)}</b><a href="tel:${esc(d.phone)}" dir="ltr">${esc(d.phone)}</a></div>
-      <div class="muted">${esc(d.online ? t('d_online') : t('d_offline'))}${d.push ? '' : ' · ' + esc(t('d_noPush'))} · ${esc(t('d_active'))}: ${d.active}</div>
+      <div class="muted">${esc(d.online ? t('d_online') : t('d_offline'))}${d.push ? '' : ' · <b style="color:var(--danger)">' + esc(t('d_noPush')) + '</b>'} · ${esc(t('d_active'))}: ${d.active}</div>
+      ${d.pushError ? `<div class="err" style="font-size:.85rem">⚠️ ${esc(d.pushError)}</div>` : ''}
       <div class="row" style="margin:8px 0"><span>${esc(t('d_today'))}: <b>${d.today.count}</b></span><span>${esc(t('d_fees'))}: <b class="price">${da(d.today.fees)}</b></span><span>${esc(t('d_toShop'))}: <b class="price">${da(d.today.toShop)}</b></span></div>
       <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-start">
         <label class="row" style="gap:6px"><span class="switch"><input type="checkbox" data-den="${esc(d.id)}" ${d.enabled ? 'checked' : ''}><span></span></span>${esc(t('d_enabled'))}</label>
         ${d.online ? `<button class="btn" data-doff="${esc(d.id)}">${esc(t('d_forceOff'))}</button>` : ''}
         <button class="btn" data-dpin="${esc(d.id)}">${esc(t('d_setPin'))}</button>
+        ${d.push ? `<button class="btn" data-dtest="${esc(d.id)}">🔔 ${esc(t('d_test'))}</button>` : ''}
         <button class="btn danger" data-ddel="${esc(d.id)}" data-name="${esc(d.name)}">🗑</button>
       </div></div>`).join('') || `<p class="empty">${esc(t('d_none'))}</p>`);
 }
@@ -231,6 +233,8 @@ $('#tab-drivers').addEventListener('submit', async (e) => {
   renderDrivers();
 });
 $('#tab-drivers').addEventListener('click', async (e) => {
+  const tb = e.target.closest('[data-dtest]');
+  if (tb) { const r = await api(`/api/admin/drivers/${tb.dataset.dtest}/test`, { method: 'POST' }); alert(r.result === 'ok' ? '✅ ' + t('d_testOk') : '❌ ' + r.result); renderDrivers(); return; }
   const b = e.target.closest('[data-doff],[data-dpin],[data-ddel]'); if (!b) return;
   const id = b.dataset.doff || b.dataset.dpin || b.dataset.ddel;
   if (b.dataset.ddel) {

@@ -81,48 +81,73 @@ const standalone = matchMedia('(display-mode: standalone)').matches || navigator
 function renderPushCard() {
   const card = $('#pushCard');
   if (!STATE) return;
-  if (STATE.driver.push && Notification.permission === 'granted') { card.classList.add('hidden'); return; }
-  card.classList.remove('hidden');
+  const ok = STATE.driver.push && 'Notification' in window && Notification.permission === 'granted';
+  card.classList.toggle('ok', !!ok);
+  $('#testBtn').classList.toggle('hidden', !ok);
+  if (ok) {
+    $('#pushTitle').textContent = '🔔 الرنّة مفعّلة';
+    $('#pushHelp').textContent = STATE.driver.pushError ? '⚠️ آخر رنّة ما وصلتش: ' + STATE.driver.pushError : 'توصلك الطلبيات حتى والتطبيق مسكّر.';
+    $('#pushBtn').classList.add('hidden'); return;
+  }
+  $('#pushTitle').textContent = '⚠️ الرنّة مش مفعّلة';
   if (!pushSupported()) {
     $('#pushHelp').textContent = isIOS && !standalone
-      ? 'في iPhone: اضغط على زر المشاركة ⬆️ ثم «Sur l’écran d’accueil»، وحلّ التطبيق من الأيقونة، ثم فعّل الرنّة.'
-      : 'التيليفون هذا ما يقبلش الرنّة والتطبيق مسكّر. خلّي التطبيق محلول.';
+      ? 'في iPhone: اضغط على زر المشاركة ⬆️ ثم «Sur l’écran d’accueil»، وحلّ التطبيق من الأيقونة الجديدة، ثم فعّل الرنّة.'
+      : 'التيليفون هذا ما يقبلش الرنّة والتطبيق مسكّر: خلّي التطبيق محلول والشاشة مشعولة. (حسن: Chrome في Android)';
     $('#pushBtn').classList.add('hidden'); return;
   }
   if (Notification.permission === 'denied') {
-    $('#pushHelp').textContent = 'الإشعارات ممنوعة. روح لإعدادات Chrome ← الإشعارات، وسمح لهذا الموقع.';
+    $('#pushHelp').textContent = 'الإشعارات ممنوعة لهذا الموقع. اضغط على 🔒 فوق جنب الرابط ← Notifications ← Autoriser، ومن بعد عاود حلّ الصفحة.';
     $('#pushBtn').classList.add('hidden'); return;
   }
-  $('#pushHelp').textContent = 'باش ترنّ عندك الطلبية حتى كي يكون التيليفون مسكّر.';
+  $('#pushHelp').textContent = 'بلا الرنّة ما توصلكش الطلبيات كي يكون التيليفون مسكّر. اضغط وقول «Autoriser».';
   $('#pushBtn').classList.remove('hidden');
 }
-async function enablePush() {
+// Abonnement push. requestPermission() doit être appelé tout de suite dans le clic (sinon iPhone refuse).
+async function enablePush(fromClick = true) {
   try {
+    const perm = fromClick ? await Notification.requestPermission() : Notification.permission;
+    if (perm !== 'granted') { renderPushCard(); return false; }
     const reg = await navigator.serviceWorker.register('/sw.js');
-    if (await Notification.requestPermission() !== 'granted') { renderPushCard(); return; }
     await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(STATE.vapid) });
     STATE = await api('/api/driver/me', { method: 'PATCH', body: JSON.stringify({ push: sub.toJSON() }) });
-    render();
-  } catch (e) { alert('ما نجحتش: ' + e.message); }
+    render(); return true;
+  } catch (e) { $('#pushHelp').textContent = '❌ ما نجحتش: ' + e.message; return false; }
 }
+// à chaque ouverture : si la permission est déjà donnée, on renvoie l'abonnement au serveur (il peut changer)
+let pushSynced = false;
+async function syncPush() {
+  if (pushSynced || !STATE || !pushSupported() || Notification.permission !== 'granted') return;
+  pushSynced = true; await enablePush(false);
+}
+$('#testBtn').onclick = async () => {
+  $('#testBtn').disabled = true;
+  try {
+    const r = await api('/api/driver/test-push', { method: 'POST' });
+    alert(r.result === 'ok' ? '✅ تبعثت. لازم يرنّ التيليفون دروك (حتى إذا سكّرت التطبيق).' : '❌ ما وصلتش: ' + r.result);
+  } finally { $('#testBtn').disabled = false; poll(); }
+};
 $('#pushBtn').onclick = enablePush;
 
 // ---------- en ligne ----------
 $('#onlineToggle').onchange = async (e) => {
   unlockAudio();
   const on = e.target.checked;
+  // pas de « en ligne » sans sonnerie (si le téléphone la permet)
+  if (on && pushSupported() && !(STATE.driver.push && Notification.permission === 'granted')) {
+    if (!(await enablePush(true))) { e.target.checked = false; alert('⚠️ لازم تفعّل الرنّة باش تولّي متصل. اضغط «Autoriser» كي يسقسيك.'); return; }
+  }
   try {
-    STATE = await api('/api/driver/me', { method: 'PATCH', body: JSON.stringify({ online: on }) });
+    STATE = await api('/api/driver/me', { method: 'PATCH', body: JSON.stringify({ online: on, noPush: !pushSupported() }) });
     keepAwake(on); render();
-    if (on && pushSupported() && Notification.permission === 'default') enablePush();
-  } catch { e.target.checked = !on; }
+  } catch (err) { e.target.checked = !on; alert(err.message); }
 };
 
 // ---------- rafraîchissement ----------
 async function poll() {
-  try { STATE = await api('/api/driver/me'); $('#netMsg').textContent = ''; render(); }
+  try { STATE = await api('/api/driver/me'); $('#netMsg').textContent = ''; render(); syncPush(); }
   catch (e) { if (e.message !== 'auth') $('#netMsg').textContent = '⚠️ ما كاينش الأنترنت…'; }
 }
 function start() {

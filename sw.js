@@ -1,5 +1,5 @@
 // Service worker : l'interface marche hors-ligne, les données (/api) toujours en direct.
-const CACHE = 'snaxly-v9';
+const CACHE = 'snaxly-v10';
 const SHELL = ['/', '/index.html', '/style.css', '/i18n.js', '/app.js', '/manifest.webmanifest', '/icons/snaxly-logo-v2.png', '/icons/snaxly-icon-v2-192.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
