@@ -46,6 +46,11 @@
     .zrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
     .zrow .nm{flex:1 1 100%;font-weight:700}
     .zrow input[type=number]{width:100px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;color:var(--ink)}
+    .rstars{color:#f5b437;letter-spacing:1px;direction:ltr;display:inline-block}
+    .rstars .off{color:#3a3a3a}
+    .rbar{display:flex;align-items:center;gap:8px;font-size:.9rem}
+    .rbar i{flex:1;height:8px;border-radius:8px;background:var(--surface-2);overflow:hidden}
+    .rbar i b{display:block;height:100%;background:#f5b437}
     .dline{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(95,168,255,.1);border:1px solid rgba(95,168,255,.35);font-weight:700;font-size:.9rem}
     .dline.bad{background:rgba(239,79,79,.12);border-color:var(--danger);color:#ffb3b3}
     .drv .row{flex-wrap:wrap}
@@ -89,6 +94,7 @@
         <button class="chip on" data-tab="orders" data-i18n="a_tabOrders">الطلبيات</button>
         <button class="chip" data-tab="menu" data-i18n="a_tabMenu">المنيو</button>
         <button class="chip" data-tab="drivers" data-i18n="a_tabDrivers">🛵 الليفرورات</button>
+        <button class="chip" data-tab="reviews" data-i18n="a_tabReviews">⭐ الآراء</button>
         <button class="chip" data-tab="settings" data-i18n="a_tabSettings">الإعدادات</button>
       </div>
       <span class="spacer"></span>
@@ -110,6 +116,8 @@
     <div id="tab-menu" class="panel hidden"></div>
 
     <div id="tab-drivers" class="panel hidden"></div>
+
+    <div id="tab-reviews" class="panel hidden"></div>
 
     <div id="tab-settings" class="panel hidden">
       <form id="setForm">

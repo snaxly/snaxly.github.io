@@ -173,7 +173,7 @@ function render() {
     $('#c-' + k).innerHTML = by[k].map(card).join('') || '<p class="empty">—</p>';
     $('#n-' + k).textContent = by[k].length;
   }
-  $('#c-done').innerHTML = by.done.map((o) => `<div class="mrow"><b>#${o.number}</b><span class="nm">${esc(o.name)} · ${o.status === 'cancelled' ? esc(t('a_cancelled')) : '✔'}</span><span class="price">${da(o.total)}</span></div>`).join('') || '<p class="empty">—</p>';
+  $('#c-done').innerHTML = by.done.map((o) => `<div class="mrow"><b>#${o.number}</b><span class="nm">${esc(o.name)} · ${o.status === 'cancelled' ? esc(t('a_cancelled')) : '✔'}${o.review ? ' ' + starsHtml(o.review.stars) : ''}${o.receivedAt ? ' 👍' : ''}</span><span class="price">${da(o.total)}</span></div>`).join('') || '<p class="empty">—</p>';
 }
 setInterval(render, 60000); // rafraîchir les "قبل x د"
 setInterval(() => { if ([...orders.values()].some((o) => o.delivery?.offer)) render(); }, 1000);
@@ -199,6 +199,21 @@ $('#tab-orders').addEventListener('change', async (e) => {
   render();
 });
 
+const starsHtml = (n) => `<span class="rstars">${[1, 2, 3, 4, 5].map((i) => i <= n ? '★' : '<span class="off">★</span>').join('')}</span>`;
+async function renderReviews() {
+  const r = await api('/api/admin/reviews');
+  const max = Math.max(1, ...r.dist);
+  $('#tab-reviews').innerHTML = `<div class="card" style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+      <div style="text-align:center;min-width:110px"><div style="font-size:2.4rem;font-weight:900">${r.count ? r.avg.toFixed(1) : '—'}</div>
+        ${starsHtml(Math.round(r.avg))}<div class="muted">${esc(t('r_count', { n: r.count }))}</div></div>
+      <div style="flex:1;min-width:180px;display:grid;gap:4px">${[5, 4, 3, 2, 1].map((n) => `<div class="rbar"><span>${n}★</span><i><b style="width:${(r.dist[n - 1] / max) * 100}%"></b></i><span>${r.dist[n - 1]}</span></div>`).join('')}</div>
+    </div>` +
+    (r.reviews.map((v) => `<div class="card">
+      <div class="row"><span>${starsHtml(v.stars)} <b>#${v.number}</b> · ${esc(v.name)}</span><span class="muted">${new Date(v.at).toLocaleDateString('fr-DZ')}</span></div>
+      ${v.comment ? `<p style="margin:8px 0;font-size:1.05rem">« ${esc(v.comment)} »</p>` : ''}
+      <div class="muted" style="font-size:.85rem">${v.items.map((l) => `${l.qty}× ${esc(LANG === 'fr' ? l.name_fr || l.name : l.name)}`).join(' · ')}
+        ${v.zone ? ' · 📍 ' + esc(v.zone) : ''}${v.driver ? ' · 🛵 ' + esc(v.driver) : ''}</div></div>`).join('') || `<p class="empty">${esc(t('r_none'))}</p>`);
+}
 async function renderDrivers() {
   await loadDrivers();
   const url = location.origin + '/livreur';
@@ -331,7 +346,8 @@ $('#setForm').addEventListener('submit', async (e) => {
 // ---------- onglets + menu ----------
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x === b));
-  for (const t of ['orders', 'menu', 'drivers', 'settings']) $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
+  for (const t of ['orders', 'menu', 'drivers', 'reviews', 'settings']) $('#tab-' + t).classList.toggle('hidden', t !== b.dataset.tab);
+  if (b.dataset.tab === 'reviews') renderReviews();
   if (b.dataset.tab === 'menu') loadMenu();
   if (b.dataset.tab === 'drivers') renderDrivers();
 }));
@@ -402,6 +418,7 @@ window.addEventListener('langchange', () => {
     loadStats();
     if (!$('#tab-menu').classList.contains('hidden')) loadMenu();
     if (!$('#tab-drivers').classList.contains('hidden')) renderDrivers();
+    if (!$('#tab-reviews').classList.contains('hidden')) renderReviews();
   }
 });
 document.title = t('a_title');

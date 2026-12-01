@@ -95,3 +95,10 @@ main{max-width:760px;margin:auto;padding:12px 16px 120px}
 .sel{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;color:var(--ink)}
 details.card summary{cursor:pointer;padding:4px 0}
 details.card[open] summary{margin-bottom:6px}
+.rate{background:var(--surface);border:1px solid var(--brand);border-radius:18px;padding:16px;margin:6px 0 18px;text-align:center}
+.rate h3{margin:0 0 6px}
+.stars{display:flex;justify-content:center;gap:6px;direction:ltr;margin:6px 0}
+.stars button,.stars span{font-size:2.4rem;line-height:1;color:#3a3a3a;transition:transform .1s,color .1s}
+.stars button.on,.stars span.on{color:#f5b437}
+.stars button:active{transform:scale(1.2)}
+.rate .field{text-align:start}

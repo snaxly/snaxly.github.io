@@ -94,6 +94,22 @@
       <div id="tEta" class="muted"></div>
     </div>
     <ol class="steps" id="tSteps"></ol>
+    <div id="tAct" class="hidden" style="margin:6px 0 18px">
+      <p class="muted" style="text-align:center;margin:0 0 8px" data-i18n="receivedQ">وصلتك الطلبية؟ أكّدلنا</p>
+      <button class="btn primary block" id="tReceived" style="font-size:1.1rem;padding:16px" data-i18n="received">✅ وصلتني الطلبية</button>
+    </div>
+    <div id="tReview" class="hidden rate">
+      <h3 data-i18n="rateTitle">⭐ واش رايك في الماكلة؟</h3>
+      <div id="rateForm">
+        <div class="stars" id="stars">
+          <button type="button" data-star="1" aria-label="1">★</button><button type="button" data-star="2" aria-label="2">★</button><button type="button" data-star="3" aria-label="3">★</button><button type="button" data-star="4" aria-label="4">★</button><button type="button" data-star="5" aria-label="5">★</button>
+        </div>
+        <label class="field"><span data-i18n="rateComment">كلمة على الماكلة (اختياري)</span><textarea id="rateText" rows="2" maxlength="300"></textarea></label>
+        <p class="err" id="rateErr"></p>
+        <button class="btn primary block" id="rateSend" data-i18n="rateSend">ابعث رايك</button>
+      </div>
+      <div id="rateDone" class="hidden" style="text-align:center"><div class="stars big" id="rateShown"></div><p data-i18n="rateThanks">شكراً على رايك! 🙏</p></div>
+    </div>
     <div id="tLines"></div>
     <div class="sum"><div class="row total"><span data-i18n="total">المجموع</span><span class="price" id="tTotal"></span></div></div>
     <a class="btn wa block hidden" id="tWa" target="_blank" rel="noopener" data-i18n="waShop">تواصل مع المحل على واتساب</a>

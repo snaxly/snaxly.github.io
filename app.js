@@ -247,8 +247,38 @@ function renderTrack(o) {
   const waBtn = $('#tWa');
   waBtn.classList.toggle('hidden', !wa);
   if (wa) waBtn.href = `https://wa.me/${wa}?text=${encodeURIComponent(t('waToShop', { n: o.number }))}`;
-  if (['done', 'cancelled'].includes(o.status)) store.set('snakly-last', null);
+  // confirmer la réception + donner son avis
+  const canConfirm = o.status === 'out' || o.status === 'ready' || (o.status === 'preparing' && o.delivery?.state === 'assigned');
+  $('#tAct').classList.toggle('hidden', !canConfirm);
+  $('#tReview').classList.toggle('hidden', o.status !== 'done');
+  if (o.status === 'done') {
+    $('#rateForm').classList.toggle('hidden', !!o.review);
+    $('#rateDone').classList.toggle('hidden', !o.review);
+    if (o.review) $('#rateShown').innerHTML = [1, 2, 3, 4, 5].map((n) => `<span class="${n <= o.review.stars ? 'on' : ''}">★</span>`).join('');
+  }
+  // on garde la commande en mémoire tant que le client n'a pas donné son avis
+  if (o.status === 'cancelled' || (o.status === 'done' && o.review)) store.set('snakly-last', null);
 }
+let rateStars = 0;
+const paintStars = () => document.querySelectorAll('#stars [data-star]').forEach((b) => b.classList.toggle('on', +b.dataset.star <= rateStars));
+$('#stars').addEventListener('click', (e) => { const b = e.target.closest('[data-star]'); if (!b) return; rateStars = +b.dataset.star; paintStars(); $('#rateErr').textContent = ''; });
+const trackToken = () => new URLSearchParams(location.search).get('t');
+async function trackPost(path, body) {
+  const r = await fetch(API + path + '?t=' + encodeURIComponent(trackToken()), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'error');
+  return r.json();
+}
+$('#tReceived').onclick = async () => {
+  const b = $('#tReceived'); b.disabled = true;
+  try { renderTrack(await trackPost('/api/track/received')); clearInterval(trackSource); trackSource = null; }
+  catch { alert(t('netErr')); } finally { b.disabled = false; }
+};
+$('#rateSend').onclick = async () => {
+  if (!rateStars) { $('#rateErr').textContent = t('ratePick'); return; }
+  const b = $('#rateSend'); b.disabled = true;
+  try { renderTrack(await trackPost('/api/track/review', { stars: rateStars, comment: $('#rateText').value })); }
+  catch { $('#rateErr').textContent = t('netErr'); } finally { b.disabled = false; }
+};
 $('#backToMenu').onclick = () => {
   clearInterval(trackSource); trackSource = null; lastTrack = null;
   history.replaceState(null, '', '/');
@@ -265,9 +295,9 @@ async function checkLastOrder() {
     const r = await fetch(API + '/api/track?t=' + encodeURIComponent(last.token));
     if (!r.ok) { store.set('snakly-last', null); return; }
     const o = await r.json();
-    if (['done', 'cancelled'].includes(o.status)) { store.set('snakly-last', null); return; }
+    if (o.status === 'cancelled' || (o.status === 'done' && o.review)) { store.set('snakly-last', null); return; }
     $('#tbNum').textContent = '#' + o.number;
-    $('#tbStatus').textContent = statusLabel(o.status);
+    $('#tbStatus').textContent = o.status === 'done' ? t('rateBanner') : statusLabel(o.status);
     $('#tbOpen').onclick = () => showTrack(last.token);
     banner.classList.remove('hidden');
   } catch {}
