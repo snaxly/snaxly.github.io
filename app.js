@@ -55,7 +55,7 @@ function renderMenu() {
     return `<h2 class="section-title" id="cat-${esc(c.id)}">${esc(c.emoji)} ${esc(L(c, 'name'))}</h2>
       <div class="grid">${items.map((i) => `
         <button class="item${i.promo ? ' promo' : ''}" data-id="${esc(i.id)}">
-          <span class="thumb">${esc(c.emoji)}</span>
+          <span class="thumb">${i.promo ? '🍔🌯' : esc(c.emoji)}</span>
           <span class="info"><h3>${esc(L(i, 'name'))}${i.popular ? `<span class="badge">${esc(t('popular'))}</span>` : ''}</h3>
             <p>${esc(L(i, 'desc'))}</p><span class="price">${da(i.price)}</span></span>
           <span class="add" aria-hidden="true">+</span>
@@ -83,14 +83,12 @@ const promoItem = () => MENU.items.find((i) => i.promo);
 function fillPromo() {
   const p = promoItem(); if (!p) return false;
   $('#prName').textContent = L(p, 'name');
-  $('#prDesc').textContent = L(p, 'desc');
   $('#prPrice').textContent = da(p.price);
   return true;
 }
 function showPromo() {
-  if (sessionStorage.getItem('snaxly-promo-seen') || !fillPromo()) return;
-  sessionStorage.setItem('snaxly-promo-seen', '1');
-  openSheet('#promoSheet');
+  try { if (sessionStorage.getItem('snaxly-promo-seen')) return; sessionStorage.setItem('snaxly-promo-seen', '1'); } catch {}
+  if (fillPromo()) openSheet('#promoSheet');
 }
 $('#prLater').onclick = closeSheets;
 $('#prAdd').onclick = () => {

@@ -51,8 +51,13 @@
     <div class="grab"></div>
     <div class="promo-tag" data-i18n="promoTag">🔥 عرض خاص</div>
     <h2 id="prName"></h2>
-    <p class="muted" id="prDesc"></p>
-    <div class="promo-price" id="prPrice"></div>
+    <div class="promo-visual" aria-hidden="true">
+      <div class="pv"><span class="pv-ico">🍔</span><b>×2</b><small data-i18n="pvBurger">تشيز برغر</small></div>
+      <div class="pv"><span class="pv-ico">🌯</span><b>×2</b><small data-i18n="pvChawarma">شاورما</small></div>
+      <div class="pv"><span class="pv-ico">🍟</span><b>×1</b><small data-i18n="pvFries">باكي فريت</small></div>
+      <div class="pv"><span class="pv-ico">🥤</span><b>×1</b><small data-i18n="pvDrink">بواسون 1 لتر</small></div>
+    </div>
+    <div class="promo-price"><span id="prPrice"></span><small data-i18n="promoOnly">برك!</small></div>
     <p class="muted promo-note" data-i18n="promoNote">التوصيل يتخلّص عادي حسب الحي.</p>
     <button class="btn primary block promo-go" id="prAdd" data-i18n="promoAdd">🛒 زيدو للسلة</button>
     <button class="btn block promo-later" id="prLater" data-i18n="promoLater">من بعد</button>
