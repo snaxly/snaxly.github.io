@@ -9,7 +9,7 @@ const lineOpts = (l) => {
   if (item && Array.isArray(l.optionIds)) return l.optionIds.map((id) => L(item.options.find((o) => o.id === id), 'name')).filter(Boolean);
   return l.options;
 };
-let PIN = sessionStorage.getItem('snakly-pin') || '';
+let PIN = localStorage.getItem('snakly-pin') || sessionStorage.getItem('snakly-pin') || '';
 let orders = new Map();
 let fresh = new Set(); // commandes pas encore acceptées → rouge clignotant + sonnerie
 
@@ -40,7 +40,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
     clearTimeout(slow);
     if (!r.ok) { err.textContent = r.status === 429 ? t('a_tooMany') : t('a_pinWrong'); return; }
     err.textContent = '';
-    sessionStorage.setItem('snakly-pin', PIN);
+    localStorage.setItem('snakly-pin', PIN);
     unlockAudio(); start();
   } catch {
     clearTimeout(slow);
@@ -48,7 +48,7 @@ $('#loginForm').addEventListener('submit', async (e) => {
   } finally { btn.disabled = false; }
 });
 function logout() {
-  sessionStorage.removeItem('snakly-pin'); clearInterval(pollTimer);
+  sessionStorage.removeItem('snakly-pin'); localStorage.removeItem('snakly-pin'); clearInterval(pollTimer);
   $('#app').classList.add('hidden'); $('#login').classList.remove('hidden');
 }
 
@@ -94,7 +94,7 @@ async function poll() {
     }
     if (changed || !booted) { render(); updateAlarm(); loadStats(); }
     for (const o of newOnes)
-      if (window.Notification?.permission === 'granted') new Notification(t('a_newNotif', { n: o.number }), { body: `${o.name} — ${da(o.total)}`, icon: '/icons/snaxly-icon-v2-192.png' });
+      if (!PUSH.on && window.Notification?.permission === 'granted') try { new Notification(t('a_newNotif', { n: o.number }), { body: `${o.name} — ${da(o.total)}`, icon: '/icons/snaxly-icon-v2-192.png' }); } catch {}
     booted = true; setLive(true);
   } catch (e) { if (e.message !== 'PIN') setLive(false); }
 }
@@ -102,12 +102,90 @@ async function start() {
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   MENU = await api('/api/admin/menu').catch(() => null);
   orders = new Map(); fresh = new Set(); lastSync = 0; booted = false;
-  await loadDrivers(); await poll(); loadSettings();
+  await loadDrivers(); await poll(); loadSettings(); checkPush();
   setInterval(loadDrivers, 15000);
   clearInterval(pollTimer); pollTimer = setInterval(poll, 3000);
 }
 if (PIN) fetch(API + '/api/admin/login', { headers: { 'x-admin-pin': PIN } }).then((r) => r.ok ? start() : logout());
-if ('Notification' in window && Notification.permission === 'default') document.addEventListener('click', () => Notification.requestPermission(), { once: true });
+
+// ---------- notifications push : le téléphone sonne à chaque commande, même appli fermée ----------
+// iPhone : seulement si l'appli est ajoutée à l'écran d'accueil (iOS 16.4+). Android : Chrome, installée ou non.
+const PUSH = { on: false, count: 0, error: null, reg: null };
+const b64ToBytes = (s) => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const UA = navigator.userAgent;
+const isIOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const swReg = () => PUSH.reg ||= navigator.serviceWorker.register('/sw-admin.js', { scope: '/admin' });
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; renderPush(); });
+function renderPush() {
+  const ok = PUSH.on && window.Notification?.permission === 'granted';
+  const show = (id, on) => $(id).classList.toggle('hidden', !on);
+  $('#pushCard').style.borderColor = ok ? 'var(--ok, #2ecc71)' : 'var(--brand)';
+  show('#pushTest', ok); show('#pushOff', ok);
+  let title = t('p_offTitle'), help = t('p_help'), canEnable = false;
+  if (ok) { title = t('p_on'); help = PUSH.error ? t('p_lastErr') + PUSH.error : t('p_onHelp', { n: PUSH.count }); }
+  else if (!pushSupported()) help = isIOS && !standalone ? t('p_ios') : t('p_unsupported');
+  else if (Notification.permission === 'denied') help = t('p_denied');
+  else canEnable = true;
+  if (!ok && !standalone && !isIOS && pushSupported()) help += ' ' + t('p_install');
+  $('#pushTitle').textContent = title; $('#pushHelp').textContent = help;
+  show('#pushBtn', canEnable);
+  // bouton rouge dans la barre tant que ce téléphone ne reçoit pas les commandes
+  show('#pushBar', !ok);
+  $('#pushBar').textContent = installPrompt ? t('p_installBtn') : t('p_enableShort');
+}
+async function checkPush() {
+  if (!pushSupported()) { PUSH.on = false; return renderPush(); }
+  try {
+    const reg = await swReg();
+    const sub = await reg.pushManager.getSubscription();
+    const r = await api('/api/admin/push' + (sub ? '?endpoint=' + encodeURIComponent(sub.endpoint) : ''));
+    PUSH.vapid = r.vapid; PUSH.count = r.count; PUSH.error = r.error; PUSH.on = !!sub && r.subscribed;
+    // permission déjà donnée mais abonnement perdu/changé → on le renvoie en silence
+    if (!PUSH.on && Notification.permission === 'granted') await enablePush(false);
+  } catch {}
+  renderPush();
+}
+// requestPermission() doit partir directement du clic (sinon iPhone refuse)
+async function enablePush(fromClick = true) {
+  try {
+    const perm = fromClick ? await Notification.requestPermission() : Notification.permission;
+    if (perm !== 'granted') { renderPush(); if (perm === 'default') $('#pushHelp').textContent = t('p_noPrompt'); return false; }
+    const reg = await swReg(); await navigator.serviceWorker.ready;
+    if (!PUSH.vapid) PUSH.vapid = (await api('/api/admin/push')).vapid;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(PUSH.vapid) });
+    const label = (isIOS ? 'iPhone' : /Android/.test(UA) ? 'Android' : 'PC') + (standalone ? ' (app)' : '');
+    const r = await api('/api/admin/push', { method: 'POST', body: JSON.stringify({ sub: sub.toJSON(), label }) });
+    if (!r.ok) throw new Error(r.error || 'server');
+    PUSH.on = true; PUSH.count = r.count; PUSH.error = null; renderPush(); return true;
+  } catch (e) { renderPush(); $('#pushHelp').textContent = t('p_fail') + e.message; return false; }
+}
+$('#pushBtn').onclick = () => enablePush(true);
+$('#pushBar').onclick = async () => {
+  if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice.catch(() => {}); installPrompt = null; return renderPush(); }
+  if (pushSupported() && Notification.permission !== 'denied') { if (await enablePush(true)) return; }
+  document.querySelector('[data-tab="settings"]').click(); $('#pushCard').scrollIntoView({ behavior: 'smooth' });
+};
+$('#pushTest').onclick = async () => {
+  $('#pushTest').disabled = true;
+  try {
+    const r = await api('/api/admin/push/test', { method: 'POST' });
+    const bad = (r.results || []).filter((x) => x !== 'ok');
+    alert(r.results?.length && !bad.length ? t('p_sent') : t('p_fail') + (bad.join(', ') || 'no device'));
+  } finally { $('#pushTest').disabled = false; checkPush(); }
+};
+$('#pushOff').onclick = async () => {
+  try {
+    const sub = await (await swReg()).pushManager.getSubscription();
+    if (sub) { await api('/api/admin/push', { method: 'DELETE', body: JSON.stringify({ endpoint: sub.endpoint }) }); await sub.unsubscribe(); }
+  } catch {}
+  PUSH.on = false; checkPush();
+};
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && !$('#app').classList.contains('hidden')) checkPush(); });
+window.addEventListener('langchange', () => { if ($('#pushCard')) renderPush(); });
 
 // ---------- rendu des commandes ----------
 const ago = (iso) => { const m = Math.floor((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? t('a_now') : t('a_ago', { m }); };

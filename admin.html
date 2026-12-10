@@ -6,6 +6,11 @@
   <meta name="theme-color" content="#111111">
   <title>snaXly</title>
   <link rel="icon" href="/icons/snaxly-icon-v2-192.png">
+  <link rel="manifest" href="/manifest-admin.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/snaxly-icon-v2-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="snaXly Admin">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
@@ -101,6 +106,7 @@
       <span class="stat"><span data-i18n="a_today">اليوم:</span> <b id="stCount">0</b> <span data-i18n="a_ordersWord">طلبية</span> · <b id="stRev">0</b></span>
       <label class="row" style="gap:8px"><span id="openLbl">مفتوح</span><span class="switch"><input type="checkbox" id="openToggle"><span></span></span></label>
       <span id="live" class="status-pill">● مباشر</span>
+      <button class="btn primary hidden" id="pushBar" type="button" data-i18n="p_enableShort">🔔 فعّل الإشعارات</button>
       <button class="lang-btn" data-lang-switch type="button">FR</button>
     </div>
 
@@ -120,6 +126,15 @@
     <div id="tab-reviews" class="panel hidden"></div>
 
     <div id="tab-settings" class="panel hidden">
+      <div id="pushCard" class="card" style="margin-bottom:18px">
+        <b id="pushTitle"></b>
+        <p class="muted" id="pushHelp" style="margin:8px 0"></p>
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <button class="btn primary hidden" id="pushBtn" type="button" data-i18n="p_enable">🔔 فعّل الإشعارات في هذا التيليفون</button>
+          <button class="btn hidden" id="pushTest" type="button" data-i18n="p_test">جرّب الإشعار</button>
+          <button class="btn hidden" id="pushOff" type="button" data-i18n="p_off">🔕 حبّس الإشعارات هنا</button>
+        </div>
+      </div>
       <form id="setForm">
         <label class="field"><span data-i18n="a_setFee">سعر التوصيل (دج)</span><input name="deliveryFee" type="number" min="0"></label>
         <label class="field"><span data-i18n="a_setMin">أقل طلبية (دج)</span><input name="minOrder" type="number" min="0"></label>
