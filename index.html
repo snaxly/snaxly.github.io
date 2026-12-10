@@ -46,6 +46,18 @@
 
   <div class="backdrop" id="backdrop"></div>
 
+  <!-- promo (s'affiche à l'ouverture) -->
+  <section class="sheet promo-sheet" id="promoSheet" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <div class="promo-tag" data-i18n="promoTag">🔥 عرض خاص</div>
+    <h2 id="prName"></h2>
+    <p class="muted" id="prDesc"></p>
+    <div class="promo-price" id="prPrice"></div>
+    <p class="muted promo-note" data-i18n="promoNote">التوصيل يتخلّص عادي حسب الحي.</p>
+    <button class="btn primary block promo-go" id="prAdd" data-i18n="promoAdd">🛒 زيدو للسلة</button>
+    <button class="btn block promo-later" id="prLater" data-i18n="promoLater">من بعد</button>
+  </section>
+
   <!-- produit -->
   <section class="sheet" id="itemSheet" role="dialog" aria-modal="true">
     <div class="grab"></div>

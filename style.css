@@ -102,3 +102,14 @@ details.card[open] summary{margin-bottom:6px}
 .stars button.on,.stars span.on{color:#f5b437}
 .stars button:active{transform:scale(1.2)}
 .rate .field{text-align:start}
+
+/* promo */
+.item.promo{border:2px solid var(--brand);background:linear-gradient(135deg,#2a1308,var(--surface) 70%)}
+.item.promo .thumb{background:var(--brand);font-size:2.2rem}
+.promo-sheet{text-align:center}
+.promo-tag{display:inline-block;background:var(--brand);color:#fff;font-weight:800;padding:4px 14px;border-radius:999px;margin-bottom:8px}
+.promo-sheet h2{font-size:1.6rem}
+.promo-price{font-size:2.6rem;font-weight:900;color:var(--brand);line-height:1.2;margin:8px 0}
+.promo-note{font-size:.85rem;margin:0 0 14px}
+.promo-go{font-size:1.15rem;padding:16px}
+.promo-later{margin-top:8px;background:none;color:var(--muted)}

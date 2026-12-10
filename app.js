@@ -54,7 +54,7 @@ function renderMenu() {
     if (!items.length) return '';
     return `<h2 class="section-title" id="cat-${esc(c.id)}">${esc(c.emoji)} ${esc(L(c, 'name'))}</h2>
       <div class="grid">${items.map((i) => `
-        <button class="item" data-id="${esc(i.id)}">
+        <button class="item${i.promo ? ' promo' : ''}" data-id="${esc(i.id)}">
           <span class="thumb">${esc(c.emoji)}</span>
           <span class="info"><h3>${esc(L(i, 'name'))}${i.popular ? `<span class="badge">${esc(t('popular'))}</span>` : ''}</h3>
             <p>${esc(L(i, 'desc'))}</p><span class="price">${da(i.price)}</span></span>
@@ -77,6 +77,31 @@ function openSheet(id) { $('#backdrop').classList.add('show'); $(id).classList.a
 function closeSheets() { $('#backdrop').classList.remove('show'); document.querySelectorAll('.sheet').forEach((s) => s.classList.remove('show')); }
 $('#backdrop').addEventListener('click', closeSheets);
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeSheets(); });
+
+// ---------- promo : s'affiche à l'ouverture de l'appli ----------
+const promoItem = () => MENU.items.find((i) => i.promo);
+function fillPromo() {
+  const p = promoItem(); if (!p) return false;
+  $('#prName').textContent = L(p, 'name');
+  $('#prDesc').textContent = L(p, 'desc');
+  $('#prPrice').textContent = da(p.price);
+  return true;
+}
+function showPromo() {
+  if (sessionStorage.getItem('snaxly-promo-seen') || !fillPromo()) return;
+  sessionStorage.setItem('snaxly-promo-seen', '1');
+  openSheet('#promoSheet');
+}
+$('#prLater').onclick = closeSheets;
+$('#prAdd').onclick = () => {
+  const p = promoItem(); if (!p) return closeSheets();
+  const key = p.id + '||';
+  const ex = cart.find((l) => l.key === key);
+  if (ex) ex.qty = Math.min(20, ex.qty + 1);
+  else cart.push({ key, id: p.id, options: [], note: '', qty: 1 });
+  saveCart(); closeSheets();
+  renderCart(); openSheet('#cartSheet');
+};
 
 // ---------- produit ----------
 function openItem(id) {
@@ -315,6 +340,7 @@ window.addEventListener('langchange', () => {
     });
     updateItemPrice();
   }
+  if ($('#promoSheet').classList.contains('show')) fillPromo();
   if (lastTrack) renderTrack(lastTrack);
   if (!$('#trackBanner').classList.contains('hidden')) checkLastOrder();
 });
@@ -324,6 +350,6 @@ document.title = t('title');
 (async () => {
   try { await loadMenu(); } catch { $('#menu').innerHTML = `<p class="empty">${esc(t('menuErr'))}</p>`; }
   const t = new URLSearchParams(location.search).get('t');
-  if (t) showTrack(t); else checkLastOrder();
+  if (t) showTrack(t); else { checkLastOrder(); showPromo(); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 })();
